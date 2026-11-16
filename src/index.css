@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
+    color: #1e293b;
+    background-color: #fdfbf7;
+    margin: 0;
+    padding: 0;
+    direction: rtl;
+    text-align: right;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-naskh-story {
+  font-family: 'Amiri', serif;
+  line-height: 2.2;
+}
+
+.font-cairo-ui {
+  font-family: 'Cairo', sans-serif;
+}
+
+.font-tajawal-readable {
+  font-family: 'Tajawal', sans-serif;
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+}

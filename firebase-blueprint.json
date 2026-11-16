@@ -1,0 +1,33 @@
+{
+  "entities": {
+    "Story": {
+      "title": "Story",
+      "description": "A developer-published children's story categorized by age range, genre, and moral values with audio support.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 150, "description": "Story title" },
+        "summary": { "type": "string", "maxLength": 500, "description": "Short synopsis for browsing" },
+        "ageRange": { "type": "string", "maxLength": 20, "description": "Target age group e.g. '1-3', '4-6', '7-9', '10-12'" },
+        "genre": { "type": "string", "maxLength": 50, "description": "Genre e.g. Bedtime, Animals, Adventure, Science" },
+        "values": { "type": "array", "description": "Moral values attributed e.g. sharing, bravery, kindness" },
+        "readingTimeMinutes": { "type": "number", "description": "Estimated reading time in minutes" },
+        "coverImage": { "type": "string", "maxLength": 500, "description": "Image asset path or URL" },
+        "audioUrl": { "type": "string", "maxLength": 500, "description": "Audio narration URL or bucket audio" },
+        "hasAudio": { "type": "boolean", "description": "Flag indicating audio narration is ready" },
+        "author": { "type": "string", "maxLength": 100, "description": "Publisher or author name" },
+        "isPublished": { "type": "boolean", "description": "Publication visibility state" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" },
+        "pages": { "type": "array", "description": "Story pages containing text and parental prompts" },
+        "discussionCorner": { "type": "array", "description": "Discussion questions for parents reading to kids" }
+      },
+      "required": ["title", "ageRange", "genre", "values", "pages"]
+    }
+  },
+  "firestore": {
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Publicly readable collection of developer-published stories with audio and moral values."
+    }
+  }
+}

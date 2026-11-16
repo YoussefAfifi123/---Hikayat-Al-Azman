@@ -1,0 +1,6 @@
+{
+  "name": "حكايات الأزمان - Hikayat Al Azman",
+  "description": "منصة قصصية تفاعلية للأطفال والآباء بقيم تربوية وثقافية أصيلة وتسجيلات صوتية مروية بصوت المطور.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
