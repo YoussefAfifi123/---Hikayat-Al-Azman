@@ -77,7 +77,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
   const [newValueInput, setNewValueInput] = useState<string>('');
 
   const [readingTimeMinutes, setReadingTimeMinutes] = useState<number>(5);
-  const [coverImage, setCoverImage] = useState<string>('/images/story_little_dragon_1793274250752.jpg');
+  const [coverImage, setCoverImage] = useState<string>('');
   const [audioUrl, setAudioUrl] = useState<string>('');
   const [author, setAuthor] = useState<string>('يوسف (المطور والمؤلف)');
   const [publisherNote, setPublisherNote] = useState<string>('');
@@ -177,7 +177,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
     });
   };
 
-  const handlePageChange = (index: number, field: 'text' | 'parentPrompt', value: string) => {
+  const handlePageChange = (index: number, field: 'text' | 'parentPrompt' | 'illustration', value: string) => {
     setPages(prev => {
       const copy = [...prev];
       copy[index] = { ...copy[index], [field]: value };
@@ -209,7 +209,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
     setGenre('wisdom-heritage');
     setStoryValues([]);
     setReadingTimeMinutes(5);
-    setCoverImage('/images/story_little_dragon_1793274250752.jpg');
+    setCoverImage('');
     setAudioUrl('');
     setPublisherNote('');
     setPages([
@@ -266,13 +266,20 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
       genre,
       values: storyValues,
       readingTimeMinutes,
-      coverImage: coverImage.trim() || '/images/hero_storybook_universe_1793274249612.jpg',
+      coverImage: coverImage.trim() || 'https://i.ibb.co/3m6kMP3V/hero-storybook-universe-1793274249612.jpg',
       audioUrl: audioUrl.trim() || undefined,
       hasAudio: Boolean(audioUrl.trim()),
       author: author.trim() || 'يوسف (المطور)',
       isPublished: true,
       createdAt: new Date().toISOString(),
-      pages: pages.filter(p => p.text.trim().length > 0),
+      pages: pages
+        .filter(p => p.text.trim().length > 0)
+        .map(p => ({
+          pageNumber: p.pageNumber,
+          text: p.text.trim(),
+          ...(p.parentPrompt?.trim() ? { parentPrompt: p.parentPrompt.trim() } : {}),
+          ...(p.illustration?.trim() ? { illustration: p.illustration.trim() } : {}),
+        })),
       discussionQuestions: discussionQuestions.filter(q => q.trim().length > 0),
       publisherNote: publisherNote.trim(),
       readingLevel: readingLevel.trim()
@@ -668,23 +675,23 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                   </div>
 
                   {/* Cover Image */}
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <label className="text-xs font-bold text-stone-700">
-                      صورة غلاف القصة (مسار الصورة أو رابط خارجي)
+                      رابط صورة غلاف القصة (من أي خدمة استضافة صور مثل ImgBB أو Firebase Storage)
                     </label>
                     <input
-                      type="text"
+                      type="url"
                       value={coverImage}
                       onChange={(e) => setCoverImage(e.target.value)}
-                      placeholder="/images/story_little_dragon_1793274250752.jpg أو رابط صورة"
+                      placeholder="https://i.ibb.co/..."
                       className="w-full px-3.5 py-2 text-xs bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 font-mono"
                       dir="ltr"
                     />
-                    <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-stone-500">
-                      <span>أغلفة جاهزة:</span>
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px] text-stone-500">
+                      <span>أغلفة سحابية جاهزة:</span>
                       <button
                         type="button"
-                        onClick={() => setCoverImage('/images/hero_storybook_universe_1793274249612.jpg')}
+                        onClick={() => setCoverImage('https://i.ibb.co/3m6kMP3V/hero-storybook-universe-1793274249612.jpg')}
                         className="underline text-amber-800 hover:text-amber-950"
                       >
                         كتاب النجوم
@@ -692,7 +699,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                       <span>·</span>
                       <button
                         type="button"
-                        onClick={() => setCoverImage('/images/story_little_dragon_1793274250752.jpg')}
+                        onClick={() => setCoverImage('https://i.ibb.co/dwy88KP2/story-little-dragon-1793274250752.jpg')}
                         className="underline text-amber-800 hover:text-amber-950"
                       >
                         غابة الخريف
@@ -700,7 +707,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                       <span>·</span>
                       <button
                         type="button"
-                        onClick={() => setCoverImage('/images/story_starlight_whale_1793274250523.jpg')}
+                        onClick={() => setCoverImage('https://i.ibb.co/mVcnf0Gk/story-starlight-whale-1793274250523.jpg')}
                         className="underline text-amber-800 hover:text-amber-950"
                       >
                         حوت النجوم
@@ -708,12 +715,22 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                       <span>·</span>
                       <button
                         type="button"
-                        onClick={() => setCoverImage('/images/story_clever_fox_1793274250617.jpg')}
+                        onClick={() => setCoverImage('https://i.ibb.co/s9K74N8z/story-clever-fox-1793274250617.jpg')}
                         className="underline text-amber-800 hover:text-amber-950"
                       >
                         مغامرة الغابة
                       </button>
                     </div>
+                    {coverImage.trim() && (
+                      <div className="mt-2 w-40 aspect-[4/3] rounded-lg overflow-hidden border border-stone-200 bg-stone-100">
+                        <img
+                          src={coverImage.trim()}
+                          alt="معاينة غلاف القصة"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Pages Builder */}
@@ -769,6 +786,20 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                               onChange={(e) => handlePageChange(idx, 'parentPrompt', e.target.value)}
                               placeholder="مثال: اسأل طفلك بلطف: ما هو التصرف الصحيح في مثل هذا الموقف؟"
                               className="w-full px-3 py-1.5 text-xs bg-amber-50/50 border border-amber-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-stone-600">
+                              رابط صورة توضيحية لهذه الصفحة (اختياري):
+                            </label>
+                            <input
+                              type="url"
+                              value={p.illustration || ''}
+                              onChange={(e) => handlePageChange(idx, 'illustration', e.target.value)}
+                              placeholder="https://i.ibb.co/..."
+                              className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 font-mono"
+                              dir="ltr"
                             />
                           </div>
                         </div>

@@ -119,7 +119,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({
         <div className="lg:col-span-5 flex justify-center">
           <div className="relative w-full max-w-md aspect-[4/3] rounded-2xl overflow-hidden shadow-lg border-2 border-amber-200/80 bg-stone-900 group">
             <img
-              src="/images/hero_storybook_universe_1793274249612.jpg"
+              src="https://i.ibb.co/3m6kMP3V/hero-storybook-universe-1793274249612.jpg"
               alt="كتاب حكايات الأزمان المفتوح تحت أضواء النجوم والسكينة"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover group-hover:scale-102 transition-transform duration-700"
