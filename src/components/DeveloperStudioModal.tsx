@@ -33,7 +33,6 @@ import {
   Tag,
   Lock,
   ShieldCheck,
-  KeyRound,
   ShieldAlert
 } from 'lucide-react';
 
@@ -47,7 +46,6 @@ const AUTHORIZED_DEVELOPER_EMAILS = [
   'youssef.2009.sls@gmail.com',
   'youssef2010.moustafa@gmail.com'
 ];
-const DEVELOPER_PASSKEY = 'hikayat-dev-2026';
 
 export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
   stories,
@@ -55,19 +53,17 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
   onRefreshStories,
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [passkeyInput, setPasskeyInput] = useState<string>('');
-  const [isPasskeyVerified, setIsPasskeyVerified] = useState<boolean>(() => {
-    return sessionStorage.getItem('hikayat_author_verified') === 'true';
-  });
   const [activeTab, setActiveTab] = useState<'editor' | 'manage' | 'info'>('editor');
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  // Check if developer is authenticated & authorized
+  // Check if developer is authenticated & authorized via Firebase Auth
   const isEmailAuthorized = Boolean(
-    currentUser?.email && AUTHORIZED_DEVELOPER_EMAILS.some(e => e.toLowerCase() === currentUser.email?.toLowerCase())
+    currentUser?.email &&
+    currentUser.emailVerified &&
+    AUTHORIZED_DEVELOPER_EMAILS.some(e => e.toLowerCase() === currentUser.email?.toLowerCase())
   );
-  const isVerifiedDeveloper = isEmailAuthorized || isPasskeyVerified;
+  const isVerifiedDeveloper = isEmailAuthorized;
 
   // Story Form State
   const [storyId, setStoryId] = useState<string>('');
@@ -81,7 +77,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
   const [newValueInput, setNewValueInput] = useState<string>('');
 
   const [readingTimeMinutes, setReadingTimeMinutes] = useState<number>(5);
-  const [coverImage, setCoverImage] = useState<string>('/src/assets/images/story_little_dragon_1793274250752.jpg');
+  const [coverImage, setCoverImage] = useState<string>('/images/story_little_dragon_1793274250752.jpg');
   const [audioUrl, setAudioUrl] = useState<string>('');
   const [author, setAuthor] = useState<string>('يوسف (المطور والمؤلف)');
   const [publisherNote, setPublisherNote] = useState<string>('');
@@ -113,7 +109,10 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
     setStatusMessage(null);
     try {
       const res = await signInWithPopup(auth, googleProvider);
-      if (AUTHORIZED_DEVELOPER_EMAILS.some(e => e.toLowerCase() === res.user.email?.toLowerCase())) {
+      if (
+        res.user.emailVerified &&
+        AUTHORIZED_DEVELOPER_EMAILS.some(e => e.toLowerCase() === res.user.email?.toLowerCase())
+      ) {
         setStatusMessage({ text: 'تم التحقق من حساب المطور بنجاح. أهلاً بك يا يوسف!', type: 'success' });
       } else {
         setStatusMessage({ 
@@ -123,32 +122,26 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
       }
     } catch (err: any) {
       console.warn('Sign-in popup error:', err);
-      setStatusMessage({ 
-        text: 'تعذر فتح نافذة Google المنبثقة، يمكنك استخدام رمز الأمان (Passkey) أدناه للتحقق الفوري.', 
-        type: 'error' 
-      });
-    }
-  };
-
-  const handleVerifyPasskey = (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatusMessage(null);
-    if (passkeyInput.trim() === DEVELOPER_PASSKEY) {
-      setIsPasskeyVerified(true);
-      sessionStorage.setItem('hikayat_author_verified', 'true');
-      setStatusMessage({ text: 'تم التحقق من هوية المؤلّف بنجاح عبر رمز الأمان!', type: 'success' });
-    } else {
-      setStatusMessage({ text: 'رمز الأمان غير صحيح. يرجى إدخال الرمز الصحيح للمطور.', type: 'error' });
+      const code = err?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        setStatusMessage({ 
+          text: 'هذا النطاق (Domain) غير مضاف بعد في إعدادات Firebase Auth -> Authorized domains.', 
+          type: 'error' 
+        });
+      } else {
+        setStatusMessage({ 
+          text: 'تعذر إتمام تسجيل الدخول عبر Google. تأكد من السماح للنوافذ المنبثقة وإضافة النطاق في Firebase.', 
+          type: 'error' 
+        });
+      }
     }
   };
 
   const handleLockStudio = async () => {
-    setIsPasskeyVerified(false);
-    sessionStorage.removeItem('hikayat_author_verified');
     if (currentUser) {
       await signOut(auth);
     }
-    setStatusMessage({ text: 'تم قفل استوديو المؤلّف بنجاح.', type: 'success' });
+    setStatusMessage({ text: 'تم قفل استوديو المؤلّف وتسجيل الخروج بنجاح.', type: 'success' });
   };
 
   // Add custom value tag
@@ -216,7 +209,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
     setGenre('wisdom-heritage');
     setStoryValues([]);
     setReadingTimeMinutes(5);
-    setCoverImage('/src/assets/images/story_little_dragon_1793274250752.jpg');
+    setCoverImage('/images/story_little_dragon_1793274250752.jpg');
     setAudioUrl('');
     setPublisherNote('');
     setPages([
@@ -273,7 +266,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
       genre,
       values: storyValues,
       readingTimeMinutes,
-      coverImage: coverImage.trim() || '/src/assets/images/hero_storybook_universe_1793274249612.jpg',
+      coverImage: coverImage.trim() || '/images/hero_storybook_universe_1793274249612.jpg',
       audioUrl: audioUrl.trim() || undefined,
       hasAudio: Boolean(audioUrl.trim()),
       author: author.trim() || 'يوسف (المطور)',
@@ -339,7 +332,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                 ) : (
                   <span className="flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
                     <Lock className="w-3 h-3 text-amber-700" />
-                    <span>محمي برمز الأمان</span>
+                    <span>مغلق · للمطور فقط</span>
                   </span>
                 )}
               </div>
@@ -427,41 +420,12 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
               <div className="space-y-3">
                 <button
                   onClick={handleLoginGoogle}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-stone-800 bg-white hover:bg-stone-50 border-2 border-stone-200 hover:border-amber-400 rounded-xl transition-all shadow-xs"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-white bg-amber-900 hover:bg-amber-950 rounded-xl transition-all shadow-xs"
                 >
-                  <LogIn className="w-4 h-4 text-amber-700" />
+                  <LogIn className="w-4 h-4 text-amber-200" />
                   <span>تسجيل الدخول عبر Google (بحساب المطور)</span>
                 </button>
               </div>
-
-              <div className="relative flex items-center justify-center">
-                <div className="border-t border-stone-200 w-full" />
-                <span className="bg-white px-3 text-xs text-stone-400 font-medium absolute">أو برمز الأمان</span>
-              </div>
-
-              {/* Secondary: Developer Passkey */}
-              <form onSubmit={handleVerifyPasskey} className="space-y-3">
-                <div className="space-y-1 text-right">
-                  <label className="text-xs font-bold text-stone-700 flex items-center gap-1">
-                    <KeyRound className="w-3.5 h-3.5 text-amber-800" />
-                    <span>رمز أمان المؤلّف (Developer Passkey):</span>
-                  </label>
-                  <input
-                    type="password"
-                    value={passkeyInput}
-                    onChange={(e) => setPasskeyInput(e.target.value)}
-                    placeholder="أدخل رمز المرور المخصص للمطور..."
-                    className="w-full px-3.5 py-2.5 text-xs bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 text-xs font-bold text-white bg-amber-900 hover:bg-amber-950 rounded-xl transition-colors shadow-xs"
-                >
-                  التحقق وفتح الاستوديو
-                </button>
-              </form>
 
               <div className="text-[11px] text-stone-400 border-t border-stone-100 pt-3">
                 حسابات المطور المعتمدة: <span className="font-mono text-stone-600">youssef.2009.sls@gmail.com / youssef2010.moustafa@gmail.com</span>
@@ -704,7 +668,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                   </div>
 
                   {/* Cover Image */}
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label className="text-xs font-bold text-stone-700">
                       صورة غلاف القصة (مسار الصورة أو رابط خارجي)
                     </label>
@@ -712,10 +676,44 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                       type="text"
                       value={coverImage}
                       onChange={(e) => setCoverImage(e.target.value)}
-                      placeholder="/src/assets/images/story_little_dragon_... أو رابط صورة"
+                      placeholder="/images/story_little_dragon_1793274250752.jpg أو رابط صورة"
                       className="w-full px-3.5 py-2 text-xs bg-white border border-stone-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-500 font-mono"
                       dir="ltr"
                     />
+                    <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-stone-500">
+                      <span>أغلفة جاهزة:</span>
+                      <button
+                        type="button"
+                        onClick={() => setCoverImage('/images/hero_storybook_universe_1793274249612.jpg')}
+                        className="underline text-amber-800 hover:text-amber-950"
+                      >
+                        كتاب النجوم
+                      </button>
+                      <span>·</span>
+                      <button
+                        type="button"
+                        onClick={() => setCoverImage('/images/story_little_dragon_1793274250752.jpg')}
+                        className="underline text-amber-800 hover:text-amber-950"
+                      >
+                        غابة الخريف
+                      </button>
+                      <span>·</span>
+                      <button
+                        type="button"
+                        onClick={() => setCoverImage('/images/story_starlight_whale_1793274250523.jpg')}
+                        className="underline text-amber-800 hover:text-amber-950"
+                      >
+                        حوت النجوم
+                      </button>
+                      <span>·</span>
+                      <button
+                        type="button"
+                        onClick={() => setCoverImage('/images/story_clever_fox_1793274250617.jpg')}
+                        className="underline text-amber-800 hover:text-amber-950"
+                      >
+                        مغامرة الغابة
+                      </button>
+                    </div>
                   </div>
 
                   {/* Pages Builder */}
