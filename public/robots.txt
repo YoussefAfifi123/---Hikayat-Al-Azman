@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hikayat-al-azman.vercel.app/sitemap.xml
