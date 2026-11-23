@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Feather, Bookmark, Sparkles } from 'lucide-react';
+import { BookOpen, Feather, Bookmark } from 'lucide-react';
 
 interface NavbarProps {
   onSelectNav: (section: 'all' | 'ages' | 'values' | 'audio' | 'bookshelf') => void;
@@ -23,8 +23,21 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={() => onSelectNav('all')}
           className="flex items-center gap-3 text-right text-amber-950 hover:text-amber-800 transition-colors shrink-0 group focus:outline-none"
         >
-          <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-900 shadow-xs group-hover:scale-105 transition-transform">
-            <BookOpen className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-900 shadow-xs overflow-hidden group-hover:scale-105 transition-transform">
+            <img
+              src="https://i.ibb.co/HLxYwCwS/image.png"
+              alt="شعار حكايات الأزمان"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+                const fallback = e.currentTarget.nextElementSibling as HTMLElement | null;
+                if (fallback) fallback.style.display = 'flex';
+              }}
+            />
+            <span className="hidden items-center justify-center w-full h-full">
+              <BookOpen className="w-5 h-5" />
+            </span>
           </div>
           <div className="flex flex-col">
             <span className="font-naskh-story text-2xl font-bold tracking-tight text-amber-950 whitespace-nowrap leading-tight">
