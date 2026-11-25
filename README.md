@@ -31,7 +31,7 @@ An Arabic-first (`dir="rtl"`), family-focused storytelling web application desig
   - Per-page **همسة دافئة للوالدين** *(Parent's Cozy Whisper)* prompts and an end-of-story **زاوية الحوار والتأمل** *(Discussion Corner)*.
   - Local **رفّ العائلة** *(Family Bookshelf)* saved in `localStorage`.
 - **Locked Author & Developer Studio (`استوديو المؤلّف`)**
-  - Protected by Firebase Authentication (Google Sign-In) and enforced server-side in `firestore.rules` so only verified developer emails (`youssef.2009.sls@gmail.com`, `youssef2010.moustafa@gmail.com`) can create, edit, or delete stories.
+  - Protected by Firebase Authentication (Google Sign-In) and enforced server-side in `firestore.rules` so only verified developer emails can create, edit, or delete stories.
   - Supports external cloud-hosted image URLs (e.g., ImgBB, Firebase Storage) for story covers and individual page illustrations.
 
 ---

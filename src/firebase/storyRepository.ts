@@ -12,6 +12,26 @@ import { db, handleFirestoreError, OperationType } from './config';
 import { Story } from '../types/story';
 
 const STORIES_COLLECTION = 'stories';
+const CACHED_STORIES_KEY = 'hikayat_cached_stories_v1';
+
+export function getCachedStoriesFromLocal(): Story[] {
+  try {
+    const raw = localStorage.getItem(CACHED_STORIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveStoriesToLocal(stories: Story[]): void {
+  try {
+    localStorage.setItem(CACHED_STORIES_KEY, JSON.stringify(stories));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export async function getStoriesFromDb(): Promise<Story[]> {
   try {
@@ -20,6 +40,10 @@ export async function getStoriesFromDb(): Promise<Story[]> {
     const snapshot = await getDocs(q);
 
     if (snapshot.empty) {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        return getCachedStoriesFromLocal();
+      }
+      saveStoriesToLocal([]);
       return [];
     }
 
@@ -31,10 +55,11 @@ export async function getStoriesFromDb(): Promise<Story[]> {
       });
     });
 
+    saveStoriesToLocal(loadedStories);
     return loadedStories;
   } catch (error) {
-    console.warn('Could not read from Firestore:', error);
-    return [];
+    console.warn('Could not read from Firestore, falling back to local cache:', error);
+    return getCachedStoriesFromLocal();
   }
 }
 

@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Story, AgeRangeId, GenreId } from './types/story';
-import { ARABIC_AGE_RANGES, ARABIC_GENRES } from './data/storyTaxonomy';
-import { getStoriesFromDb } from './firebase/storyRepository';
+import { getCachedStoriesFromLocal, getStoriesFromDb } from './firebase/storyRepository';
 import { Navbar } from './components/Navbar';
 import { HeroBanner } from './components/HeroBanner';
 import { AgeRangeSelector } from './components/AgeRangeSelector';
@@ -11,11 +10,46 @@ import { StoryReaderModal } from './components/StoryReaderModal';
 import { DeveloperStudioModal } from './components/DeveloperStudioModal';
 import { AudioBedtimeSection } from './components/AudioBedtimeSection';
 import { BookshelfDrawer } from './components/BookshelfDrawer';
-import { BookOpen, Sparkles, Feather, Compass } from 'lucide-react';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import {
+  ReadingProgressEntry,
+  clearStoryReadingProgress,
+  getAllReadingProgress,
+  getLatestReadingProgress,
+  getStoryReadingProgress,
+} from './utils/readingProgress';
+import { getOfflineCachedStoryIds, preCacheLibraryCovers } from './utils/offlineMedia';
+import { Feather, Compass } from 'lucide-react';
+
+const THEME_STORAGE_KEY = 'hikayat_theme_mode';
+
+function pickStoryOfTheDay(stories: Story[]): Story | null {
+  if (stories.length === 0) return null;
+  const now = new Date();
+  const dateKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  let hash = 0;
+  for (let i = 0; i < dateKey.length; i++) {
+    hash = (hash * 31 + dateKey.charCodeAt(i)) >>> 0;
+  }
+  return stories[hash % stories.length];
+}
 
 export default function App() {
-  const [stories, setStories] = useState<Story[]>([]);
-  const [isLoadingStories, setIsLoadingStories] = useState<boolean>(true);
+  const initialCachedStories = useMemo(() => getCachedStoriesFromLocal(), []);
+  const [stories, setStories] = useState<Story[]>(initialCachedStories);
+  const [isLoadingStories, setIsLoadingStories] = useState<boolean>(
+    initialCachedStories.length === 0
+  );
+
+  // Warm Dark Mode (defaulted to warm dark for bedroom bedtime use)
+  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      return saved !== 'light';
+    } catch {
+      return true;
+    }
+  });
 
   // Filters
   const [selectedAgeRange, setSelectedAgeRange] = useState<AgeRangeId | 'all'>('all');
@@ -27,7 +61,11 @@ export default function App() {
   const [activeNav, setActiveNav] = useState<'all' | 'ages' | 'values' | 'audio' | 'bookshelf'>('all');
 
   // Modals & Drawers
-  const [activeReadingStory, setActiveReadingStory] = useState<Story | null>(null);
+  const [activeReaderState, setActiveReaderState] = useState<{
+    story: Story;
+    initialPageIndex: number;
+    initialAudioTime: number;
+  } | null>(null);
   const [developerStudioOpen, setDeveloperStudioOpen] = useState<boolean>(false);
   const [bookshelfOpen, setBookshelfOpen] = useState<boolean>(false);
   const [savedStoryIds, setSavedStoryIds] = useState<string[]>(() => {
@@ -39,29 +77,63 @@ export default function App() {
     }
   });
 
+  // Reading progress & offline cache markers
+  const [progressVersion, setProgressVersion] = useState<number>(0);
+  const [offlineStoryIds, setOfflineStoryIds] = useState<string[]>(() =>
+    getOfflineCachedStoryIds()
+  );
+
+  const refreshLocalIndicators = useCallback(() => {
+    setProgressVersion((v) => v + 1);
+    setOfflineStoryIds(getOfflineCachedStoryIds());
+  }, []);
+
   // Section references for smooth scrolling
   const agesSectionRef = useRef<HTMLDivElement>(null);
   const valuesSectionRef = useRef<HTMLDivElement>(null);
   const audioSectionRef = useRef<HTMLDivElement>(null);
   const librarySectionRef = useRef<HTMLDivElement>(null);
 
-  // Load stories from Firebase Firestore
-  const loadStories = async () => {
-    setIsLoadingStories(true);
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDarkMode) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, isDarkMode ? 'dark' : 'light');
+    } catch {
+      // ignore
+    }
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', isDarkMode ? '#14110F' : '#FAF4E6');
+    }
+  }, [isDarkMode]);
+
+  // Load stories from Firebase Firestore (with instant localStorage hydration + background sync)
+  const loadStories = useCallback(async () => {
+    if (stories.length === 0) {
+      setIsLoadingStories(true);
+    }
     try {
       const fetched = await getStoriesFromDb();
       setStories(fetched || []);
+      if (fetched && fetched.length > 0) {
+        preCacheLibraryCovers(fetched);
+      }
     } catch (err) {
       console.warn('Firestore load notice:', err);
-      setStories([]);
     } finally {
       setIsLoadingStories(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadStories();
-  }, []);
+  }, [loadStories]);
 
   // Sync saved stories to localStorage
   useEffect(() => {
@@ -73,10 +145,27 @@ export default function App() {
   }, [savedStoryIds]);
 
   const handleToggleSaveStory = (storyId: string) => {
-    setSavedStoryIds(prev => 
-      prev.includes(storyId) ? prev.filter(id => id !== storyId) : [...prev, storyId]
+    setSavedStoryIds((prev) =>
+      prev.includes(storyId) ? prev.filter((id) => id !== storyId) : [...prev, storyId]
     );
   };
+
+  // Open story with saved reading progress unless explicit page/time passed
+  const handleOpenStory = useCallback(
+    (story: Story, explicitPage?: number, explicitAudioTime?: number) => {
+      const savedProgress = getStoryReadingProgress(story.id);
+      setActiveReaderState({
+        story,
+        initialPageIndex:
+          typeof explicitPage === 'number' ? explicitPage : savedProgress?.pageIndex || 0,
+        initialAudioTime:
+          typeof explicitAudioTime === 'number'
+            ? explicitAudioTime
+            : savedProgress?.audioTime || 0,
+      });
+    },
+    []
+  );
 
   // Nav click dispatcher
   const handleSelectNav = (section: 'all' | 'ages' | 'values' | 'audio' | 'bookshelf') => {
@@ -96,12 +185,38 @@ export default function App() {
     }
   };
 
-  // Dynamically extract values from stories currently published by the developer
+  // Story of the Day
+  const storyOfTheDay = useMemo(() => pickStoryOfTheDay(stories), [stories]);
+
+  // Continue-where-you-left-off data
+  const allProgressMap = useMemo<Record<string, ReadingProgressEntry>>(
+    () => getAllReadingProgress(),
+    [progressVersion]
+  );
+
+  const latestProgress = useMemo(() => {
+    const validIds = new Set(stories.map((s) => s.id));
+    return getLatestReadingProgress(validIds);
+  }, [stories, progressVersion]);
+
+  const continueStory = useMemo(() => {
+    if (!latestProgress) return null;
+    return stories.find((s) => s.id === latestProgress.storyId) || null;
+  }, [stories, latestProgress]);
+
+  const handleDismissContinue = () => {
+    if (latestProgress) {
+      clearStoryReadingProgress(latestProgress.storyId);
+      refreshLocalIndicators();
+    }
+  };
+
+  // Dynamically extract values from published stories
   const availableValues = useMemo(() => {
     const valSet = new Set<string>();
-    stories.forEach(s => {
+    stories.forEach((s) => {
       if (Array.isArray(s.values)) {
-        s.values.forEach(v => {
+        s.values.forEach((v) => {
           if (v && v.trim()) valSet.add(v.trim());
         });
       }
@@ -109,10 +224,9 @@ export default function App() {
     return Array.from(valSet);
   }, [stories]);
 
-  // Value multi-toggle handler
   const handleToggleValue = (value: string) => {
-    setSelectedValues(prev => 
-      prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]
+    setSelectedValues((prev) =>
+      prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]
     );
   };
 
@@ -120,48 +234,36 @@ export default function App() {
     setSelectedValues([]);
   };
 
-  // Filtered stories logic (supports multi-tag array filtering)
+  // Filtered stories logic
   const filteredStories = useMemo(() => {
-    return stories.filter(story => {
-      // Age filter
+    return stories.filter((story) => {
       if (selectedAgeRange !== 'all' && story.ageRange !== selectedAgeRange) {
         return false;
       }
-
-      // Genre filter
       if (selectedGenre !== 'all' && story.genre !== selectedGenre) {
         return false;
       }
-
-      // Values multi-tag filter (matches ALL selected values)
       if (selectedValues.length > 0) {
         if (!story.values || !Array.isArray(story.values)) return false;
-        const matchesAll = selectedValues.every(v => story.values.includes(v));
+        const matchesAll = selectedValues.every((v) => story.values.includes(v));
         if (!matchesAll) return false;
       }
-
-      // Audio filter
       if (onlyWithAudio && !story.hasAudio) {
         return false;
       }
-
-      // Max reading time
       if (maxReadingTime !== 'all' && story.readingTimeMinutes > maxReadingTime) {
         return false;
       }
-
-      // Search query (title, summary, values, author)
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const inTitle = story.title?.toLowerCase().includes(q);
         const inSummary = story.summary?.toLowerCase().includes(q);
-        const inValues = story.values?.some(v => v.toLowerCase().includes(q));
+        const inValues = story.values?.some((v) => v.toLowerCase().includes(q));
         const inAuthor = story.author?.toLowerCase().includes(q);
         if (!inTitle && !inSummary && !inValues && !inAuthor) {
           return false;
         }
       }
-
       return true;
     });
   }, [stories, selectedAgeRange, selectedGenre, selectedValues, onlyWithAudio, maxReadingTime, searchQuery]);
@@ -169,7 +271,7 @@ export default function App() {
   // Story count by age range
   const storyCountsByAge = useMemo(() => {
     const counts: Record<string, number> = { '1-3': 0, '4-6': 0, '7-9': 0, '10-12': 0 };
-    stories.forEach(s => {
+    stories.forEach((s) => {
       if (counts[s.ageRange] !== undefined) {
         counts[s.ageRange]++;
       }
@@ -179,17 +281,22 @@ export default function App() {
 
   // Bedtime specific stories
   const bedtimeStories = useMemo(() => {
-    return stories.filter(s => s.genre === 'bedtime' || s.ageRange === '1-3');
+    return stories.filter((s) => s.genre === 'bedtime' || s.ageRange === '1-3');
   }, [stories]);
 
   // Saved stories array
   const savedStoriesList = useMemo(() => {
-    return stories.filter(s => savedStoryIds.includes(s.id));
+    return stories.filter((s) => savedStoryIds.includes(s.id));
   }, [stories, savedStoryIds]);
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] text-stone-900 flex flex-col selection:bg-amber-200 selection:text-amber-950" dir="rtl">
-      
+    <div
+      className="min-h-screen bg-[#FDFBF7] dark:bg-[#14110F] text-stone-900 dark:text-[#F5EFE6] flex flex-col selection:bg-amber-200 selection:text-amber-950 transition-colors"
+      dir="rtl"
+    >
+      {/* Offline Banner when Wi-Fi drops */}
+      <OfflineIndicator />
+
       {/* Top Bar Contract (3 zones, clean single-line) */}
       <Navbar
         onSelectNav={handleSelectNav}
@@ -198,7 +305,7 @@ export default function App() {
         savedCount={savedStoryIds.length}
       />
 
-      {/* Hero Banner with search & quick jump */}
+      {/* Hero Banner with Story of the Day, Continue-where-you-left-off, Theme & PWA */}
       <HeroBanner
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -209,7 +316,18 @@ export default function App() {
         onExploreValues={() => {
           valuesSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
         }}
-        onOpenAuthorStudio={() => setDeveloperStudioOpen(true)}
+        storyOfTheDay={storyOfTheDay}
+        isStoryOfTheDayOffline={
+          storyOfTheDay ? offlineStoryIds.includes(storyOfTheDay.id) : false
+        }
+        continueStory={continueStory}
+        continueProgress={latestProgress}
+        onOpenStory={handleOpenStory}
+        onDismissContinue={handleDismissContinue}
+        isDarkMode={isDarkMode}
+        onToggleTheme={() => setIsDarkMode((d) => !d)}
+        onOpenBookshelf={() => setBookshelfOpen(true)}
+        savedCount={savedStoryIds.length}
       />
 
       {/* Main Content Workspace */}
@@ -247,17 +365,17 @@ export default function App() {
         <section ref={librarySectionRef} className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="font-naskh-story text-2xl font-bold text-stone-900">
+              <h2 className="font-naskh-story text-2xl font-bold text-stone-900 dark:text-[#F5EFE6]">
                 مكتبة حكايات الأزمان
               </h2>
-              <div className="text-xs text-stone-500 flex items-center gap-2 mt-1">
+              <div className="text-xs text-stone-500 dark:text-[#A99882] flex items-center gap-2 mt-1 flex-wrap">
                 <span>تأليف ونشر حصري بواسطة المطور</span>
                 <span aria-hidden="true">·</span>
                 <span className="tabular-nums">{filteredStories.length} قصة متوفرة</span>
                 {selectedAgeRange !== 'all' && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-bold text-amber-900">
+                    <span className="font-bold text-amber-900 dark:text-amber-300">
                       محددة للمرحلة {selectedAgeRange}
                     </span>
                   </>
@@ -265,7 +383,7 @@ export default function App() {
                 {selectedValues.length > 0 && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-bold text-amber-900">
+                    <span className="font-bold text-amber-900 dark:text-amber-300">
                       القيم: {selectedValues.join(' + ')}
                     </span>
                   </>
@@ -273,7 +391,10 @@ export default function App() {
               </div>
             </div>
 
-            {(selectedAgeRange !== 'all' || selectedGenre !== 'all' || selectedValues.length > 0 || searchQuery) && (
+            {(selectedAgeRange !== 'all' ||
+              selectedGenre !== 'all' ||
+              selectedValues.length > 0 ||
+              searchQuery) && (
               <button
                 onClick={() => {
                   setSelectedAgeRange('all');
@@ -283,7 +404,7 @@ export default function App() {
                   setOnlyWithAudio(false);
                   setMaxReadingTime('all');
                 }}
-                className="text-xs font-bold text-amber-900 hover:text-amber-950 underline self-start sm:self-auto"
+                className="text-xs font-bold text-amber-900 dark:text-amber-300 hover:text-amber-950 dark:hover:text-amber-200 underline self-start sm:self-auto"
               >
                 إلغاء جميع خيارات التصفية
               </button>
@@ -293,27 +414,29 @@ export default function App() {
           {/* Cards Grid or Empty Library State */}
           {isLoadingStories ? (
             <div className="py-20 text-center space-y-3">
-              <div className="w-8 h-8 border-2 border-amber-800 border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-xs text-stone-500">جارٍ قراءة القصص من Cloud Firestore...</p>
+              <div className="w-8 h-8 border-2 border-amber-800 dark:border-amber-400 border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-xs text-stone-500 dark:text-[#A99882]">
+                جارٍ قراءة القصص من Cloud Firestore...
+              </p>
             </div>
           ) : stories.length === 0 ? (
             /* First-time empty library state */
-            <div className="bg-white rounded-3xl border border-[#E8DEC8] p-10 md:p-14 text-center space-y-5 shadow-xs">
-              <div className="w-16 h-16 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-900 mx-auto shadow-2xs">
+            <div className="bg-white dark:bg-[#1E1814] rounded-3xl border border-[#E8DEC8] dark:border-[#352B22] p-10 md:p-14 text-center space-y-5 shadow-xs">
+              <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900/40 border border-amber-200 dark:border-amber-700/50 flex items-center justify-center text-amber-900 dark:text-amber-300 mx-auto shadow-2xs">
                 <Feather className="w-8 h-8" />
               </div>
               <div className="max-w-md mx-auto space-y-2">
-                <h3 className="font-naskh-story text-2xl font-bold text-stone-900">
+                <h3 className="font-naskh-story text-2xl font-bold text-stone-900 dark:text-[#F5EFE6]">
                   مرحباً بك في منصة حكايات الأزمان
                 </h3>
-                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                <p className="text-xs sm:text-sm text-stone-600 dark:text-[#C8B8A2] leading-relaxed">
                   هذه المكتبة مخصصة لقصصك وتسجيلاتك الصوتية الحصرية كمؤلّف ومطور. لا توجد قصص منشورة بعد، ويمكنك الآن كتابة ونشر أول قصة، ونسب قيمها التربوية، وإرفاق تسجيلك الصوتي المروي لها.
                 </p>
               </div>
               <div>
                 <button
                   onClick={() => setDeveloperStudioOpen(true)}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold text-white bg-amber-900 hover:bg-amber-950 rounded-xl transition-all shadow-xs"
+                  className="inline-flex items-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold text-white bg-amber-900 hover:bg-amber-950 dark:bg-amber-700 dark:hover:bg-amber-600 rounded-xl transition-all shadow-xs"
                 >
                   <Feather className="w-4 h-4" />
                   <span>افتح استوديو المؤلّف لنشر أول قصة</span>
@@ -321,15 +444,15 @@ export default function App() {
               </div>
             </div>
           ) : filteredStories.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-stone-200/90 p-12 text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-900 mx-auto">
+            <div className="bg-white dark:bg-[#1E1814] rounded-2xl border border-stone-200/90 dark:border-[#352B22] p-12 text-center space-y-4">
+              <div className="w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-amber-900 dark:text-amber-300 mx-auto">
                 <Compass className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <h3 className="font-naskh-story text-xl font-bold text-stone-900">
+                <h3 className="font-naskh-story text-xl font-bold text-stone-900 dark:text-[#F5EFE6]">
                   لا توجد قصص تطابق هذه الخيارات المحددة
                 </h3>
-                <p className="text-xs text-stone-600 max-w-sm mx-auto leading-relaxed">
+                <p className="text-xs text-stone-600 dark:text-[#C8B8A2] max-w-sm mx-auto leading-relaxed">
                   جرّب إزالة إحدى القيم الأخلاقية أو اختيار "كافة المراحل" لعرض المزيد من القصص.
                 </p>
               </div>
@@ -340,7 +463,7 @@ export default function App() {
                   setSelectedGenre('all');
                   setSearchQuery('');
                 }}
-                className="px-5 py-2.5 text-xs font-bold text-amber-950 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors border border-amber-300"
+                className="px-5 py-2.5 text-xs font-bold text-amber-950 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/40 hover:bg-amber-200 dark:hover:bg-amber-900/60 rounded-lg transition-colors border border-amber-300 dark:border-amber-700/60"
               >
                 إلغاء التصفية وعرض كافة القصص
               </button>
@@ -351,10 +474,12 @@ export default function App() {
                 <StoryCard
                   key={story.id}
                   story={story}
-                  onOpenStory={setActiveReadingStory}
-                  onQuickListen={setActiveReadingStory}
+                  onOpenStory={(s) => handleOpenStory(s)}
+                  onQuickListen={(s) => handleOpenStory(s)}
                   isSaved={savedStoryIds.includes(story.id)}
                   onToggleSave={handleToggleSaveStory}
+                  readingProgress={allProgressMap[story.id] || null}
+                  isCachedOffline={offlineStoryIds.includes(story.id)}
                 />
               ))}
             </div>
@@ -365,7 +490,7 @@ export default function App() {
         <div ref={audioSectionRef}>
           <AudioBedtimeSection
             bedtimeStories={bedtimeStories}
-            onOpenStory={setActiveReadingStory}
+            onOpenStory={(s) => handleOpenStory(s)}
             onOpenAuthorStudio={() => setDeveloperStudioOpen(true)}
           />
         </div>
@@ -373,12 +498,19 @@ export default function App() {
       </main>
 
       {/* Story Reader Modal */}
-      {activeReadingStory && (
+      {activeReaderState && (
         <StoryReaderModal
-          story={activeReadingStory}
-          onClose={() => setActiveReadingStory(null)}
-          isSaved={savedStoryIds.includes(activeReadingStory.id)}
+          story={activeReaderState.story}
+          initialPageIndex={activeReaderState.initialPageIndex}
+          initialAudioTime={activeReaderState.initialAudioTime}
+          isDarkMode={isDarkMode}
+          onClose={() => {
+            setActiveReaderState(null);
+            refreshLocalIndicators();
+          }}
+          isSaved={savedStoryIds.includes(activeReaderState.story.id)}
           onToggleSave={handleToggleSaveStory}
+          onProgressChange={refreshLocalIndicators}
         />
       )}
 
@@ -396,31 +528,31 @@ export default function App() {
         isOpen={bookshelfOpen}
         onClose={() => setBookshelfOpen(false)}
         savedStories={savedStoriesList}
-        onOpenStory={setActiveReadingStory}
+        onOpenStory={(s) => handleOpenStory(s)}
         onRemoveSaved={handleToggleSaveStory}
       />
 
       {/* Clean Unboxed Arabic Footer */}
-      <footer className="mt-auto border-t border-[#E8DEC8] bg-[#FAF4E6]/60 px-4 md:px-8 py-8 text-xs text-stone-500">
+      <footer className="mt-auto border-t border-[#E8DEC8] dark:border-[#352B22] bg-[#FAF4E6]/60 dark:bg-[#191512] px-4 md:px-8 py-8 text-xs text-stone-500 dark:text-[#A99882] transition-colors">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
           
           <div className="space-y-1">
-            <div className="font-naskh-story text-base font-bold text-stone-900">
+            <div className="font-naskh-story text-base font-bold text-stone-900 dark:text-[#F5EFE6]">
               حكايات الأزمان · مكتبة القصص العائلية الهادفة
             </div>
-            <p className="text-[11px] text-stone-500">
-              منصة مخصصة للأطفال وأولياء الأمور لغرس القيم وبناء حب القراءة في أجواء السكينة العائلية.
+            <p className="text-[11px] text-stone-500 dark:text-[#A99882]">
+              رسالتنا غرس القيم النبيلة، وتنمية الخيال، وتقريب القلوب بين الآباء والأبناء في لحظات ما قبل النوم.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-4 text-[11px]">
-            <span>سحابة Cloud Firestore المجانية (50k قراءة يومياً)</span>
+            <span>مكتبة مجانية لكل أسرة</span>
             <span aria-hidden="true">·</span>
-            <span>تخزين صوتي 5 جيجابايت</span>
+            <span>محتوى عربي أصيل وموجّه للطفل</span>
             <span aria-hidden="true">·</span>
             <button
               onClick={() => setDeveloperStudioOpen(true)}
-              className="text-amber-900 hover:text-amber-950 font-bold underline"
+              className="text-amber-900 dark:text-amber-300 hover:text-amber-950 dark:hover:text-amber-200 font-bold underline"
             >
               بوابة المؤلّف
             </button>

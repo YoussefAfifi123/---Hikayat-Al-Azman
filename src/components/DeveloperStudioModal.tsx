@@ -318,32 +318,32 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-stone-950/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl max-h-[94vh] bg-[#FAF7F2] border border-[#E8DEC8] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-stone-900 text-right">
+      <div className="w-full max-w-4xl max-h-[94vh] bg-[#FAF7F2] dark:bg-[#191512] border border-[#E8DEC8] dark:border-[#352B22] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-stone-900 dark:text-[#F5EFE6] text-right">
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#E8DEC8] bg-white/90 flex items-center justify-between gap-4">
+        <div className="px-6 py-4 border-b border-[#E8DEC8] dark:border-[#352B22] bg-white/90 dark:bg-[#1E1814] flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-900">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-700/60 flex items-center justify-center text-amber-900 dark:text-amber-300">
               <Feather className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-naskh-story text-xl font-bold text-stone-900 leading-tight">
+                <h2 className="font-naskh-story text-xl font-bold text-stone-900 dark:text-[#F5EFE6] leading-tight">
                   استوديو المؤلّف ونشر القصص
                 </h2>
                 {isVerifiedDeveloper ? (
-                  <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                    <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                  <span className="flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-300 dark:border-emerald-800">
+                    <ShieldCheck className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />
                     <span>متحقق منه</span>
                   </span>
                 ) : (
-                  <span className="flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
-                    <Lock className="w-3 h-3 text-amber-700" />
+                  <span className="flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 rounded-full border border-amber-300 dark:border-amber-700/60">
+                    <Lock className="w-3 h-3 text-amber-700 dark:text-amber-400" />
                     <span>مغلق · للمطور فقط</span>
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-stone-500">
+              <p className="text-[11px] text-stone-500 dark:text-[#A99882]">
                 منطقة المطور الحصرية لنشر القصص والتسجيلات الصوتية في Cloud Firestore
               </p>
             </div>
@@ -389,24 +389,24 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
         {/* LOCKED GATE IF NOT VERIFIED */}
         {!isVerifiedDeveloper ? (
           <div className="flex-1 overflow-y-auto p-8 flex items-center justify-center">
-            <div className="max-w-md w-full bg-white rounded-3xl border border-[#E8DEC8] p-8 text-center space-y-6 shadow-sm">
+            <div className="max-w-md w-full bg-white dark:bg-[#1E1814] rounded-3xl border border-[#E8DEC8] dark:border-[#352B22] p-8 text-center space-y-6 shadow-sm">
               
-              <div className="w-16 h-16 rounded-2xl bg-amber-100 border-2 border-amber-300 flex items-center justify-center text-amber-900 mx-auto shadow-2xs">
+              <div className="w-16 h-16 rounded-2xl bg-amber-100 dark:bg-amber-900/40 border-2 border-amber-300 dark:border-amber-700/60 flex items-center justify-center text-amber-900 dark:text-amber-300 mx-auto shadow-2xs">
                 <Lock className="w-8 h-8" />
               </div>
 
               <div className="space-y-2">
-                <h3 className="font-naskh-story text-2xl font-bold text-stone-900">
+                <h3 className="font-naskh-story text-2xl font-bold text-stone-900 dark:text-[#F5EFE6]">
                   منطقة مخصصة للمؤلّف والمطور
                 </h3>
-                <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                <p className="text-xs sm:text-sm text-stone-600 dark:text-[#C8B8A2] leading-relaxed">
                   هذا الاستوديو محمي لمنع أي شخص آخر من نشر أو تعديل القصص. يرجى التحقق من هويتك كمطور التطبيق المعتمد للدخول.
                 </p>
               </div>
 
               {/* Notice if signed in with non-developer email */}
               {currentUser && !isEmailAuthorized && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 rounded-xl text-xs text-rose-800 dark:text-rose-200 space-y-1">
                   <div className="font-bold flex items-center justify-center gap-1">
                     <ShieldAlert className="w-4 h-4" />
                     <span>حساب غير مصرح له بالنشر</span>
@@ -416,7 +416,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
                   </p>
                   <button
                     onClick={() => signOut(auth)}
-                    className="text-xs font-bold underline text-rose-900 block mx-auto pt-1"
+                    className="text-xs font-bold underline text-rose-900 dark:text-rose-300 block mx-auto pt-1"
                   >
                     تسجيل الخروج للتبديل لحساب المطور
                   </button>
@@ -427,22 +427,18 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
               <div className="space-y-3">
                 <button
                   onClick={handleLoginGoogle}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-white bg-amber-900 hover:bg-amber-950 rounded-xl transition-all shadow-xs"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 text-xs sm:text-sm font-bold text-white bg-amber-900 hover:bg-amber-950 dark:bg-amber-700 dark:hover:bg-amber-600 rounded-xl transition-all shadow-xs"
                 >
                   <LogIn className="w-4 h-4 text-amber-200" />
                   <span>تسجيل الدخول عبر Google (بحساب المطور)</span>
                 </button>
               </div>
 
-              <div className="text-[11px] text-stone-400 border-t border-stone-100 pt-3">
-                حسابات المطور المعتمدة: <span className="font-mono text-stone-600">youssef.2009.sls@gmail.com / youssef2010.moustafa@gmail.com</span>
-              </div>
-
             </div>
           </div>
         ) : (
           /* UNLOCKED AUTHOR STUDIO */
-          <>
+          <div className="flex-1 flex flex-col overflow-hidden bg-[#FAF7F2] text-stone-900">
             {/* Tab Navigation */}
             <div className="px-6 pt-3 border-b border-[#E8DEC8] bg-[#F5EEDC]/60 flex items-center gap-2 text-xs font-bold">
               <button
@@ -998,7 +994,7 @@ export const DeveloperStudioModal: React.FC<DeveloperStudioModalProps> = ({
               )}
 
             </div>
-          </>
+          </div>
         )}
 
       </div>

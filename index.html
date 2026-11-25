@@ -4,8 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="yhRWYmyPCYS-nrtJh0myCQt7Jwue1Spy6Tpd1f9Vas4" />
+    <meta name="theme-color" content="#14110F" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="حكاياتنا" />
     <link rel="icon" type="image/png" href="https://i.ibb.co/HLxYwCwS/image.png" />
-    <link rel="apple-touch-icon" href="https://i.ibb.co/HLxYwCwS/image.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('hikayat_theme_mode');
+          var mode = saved === 'light' ? 'light' : 'dark';
+          if (mode === 'dark') {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
     <title>حكايات الأزمان - مكتبة القصص العائلية الهادفة</title>
     <meta
       name="description"

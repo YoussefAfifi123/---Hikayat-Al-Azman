@@ -50,7 +50,7 @@ export const AudioBedtimeSection: React.FC<AudioBedtimeSectionProps> = ({
   };
 
   return (
-    <section className="bg-gradient-to-br from-[#101935] via-[#0E152D] to-[#0A0E1F] text-white rounded-3xl p-6 md:p-10 border border-indigo-950/80 shadow-xl space-y-8 text-right">
+    <section className="bg-gradient-to-br from-[#231A14] via-[#1B1410] to-[#120E0B] text-[#F5EFE6] rounded-3xl p-6 md:p-10 border border-[#3E3024] shadow-xl space-y-8 text-right">
       
       {/* Header */}
       <div className="max-w-3xl space-y-3">
@@ -58,25 +58,25 @@ export const AudioBedtimeSection: React.FC<AudioBedtimeSectionProps> = ({
           <Moon className="w-4 h-4 text-amber-300" />
           <span>أجواء ما قبل النوم والتسجيلات المسموعة</span>
         </div>
-        <h2 className="font-naskh-story text-2xl md:text-3xl font-bold text-indigo-50">
+        <h2 className="font-naskh-story text-2xl md:text-3xl font-bold text-[#FAF4EC]">
           أصوات السكينة الطبيعية لمرافقة قراءة الآباء لأبنائهم.
         </h2>
-        <p className="text-xs sm:text-sm md:text-base text-indigo-200/80 leading-relaxed">
+        <p className="text-xs sm:text-sm md:text-base text-[#D6C7B2] leading-relaxed">
           يمكن للوالدين تشغيل خلفية صوتية هادئة بلمسة واحدة أثناء القراءة في غرفة مظلمة لتهيئة الصغار لنوم عميق، مع إمكانية تشغيل التسجيل الصوتي المروي بصوت المطور.
         </p>
       </div>
 
       {/* Ambient Sound Controller Deck */}
-      <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+      <div className="bg-white/5 border border-amber-200/10 rounded-2xl p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-200">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-200">
             <Volume2 className="w-4 h-4 text-amber-300" />
-            <span>مُولّد أصوات السكينة والخلفية الهادئة (مجاني ومدمج)</span>
+            <span>مُولّد أصوات السكينة والخلفية الهادئة (يعمل دون إنترنت)</span>
           </div>
 
           {activeAmbient !== 'none' && (
             <div className="flex items-center gap-3">
-              <span className="text-xs text-indigo-300">درجة الصوت:</span>
+              <span className="text-xs text-[#D6C7B2]">درجة الصوت:</span>
               <input
                 type="range"
                 min="0.05"
@@ -109,19 +109,19 @@ export const AudioBedtimeSection: React.FC<AudioBedtimeSectionProps> = ({
                 onClick={() => handleToggleAmbient(opt.id)}
                 className={`p-3.5 rounded-xl border text-right transition-all flex flex-col justify-between ${
                   isActive
-                    ? 'bg-amber-400/20 border-amber-400/80 text-white shadow-xs ring-1 ring-amber-400/50'
-                    : 'bg-white/5 border-white/10 text-indigo-200 hover:bg-white/10 hover:border-white/20'
+                    ? 'bg-amber-500/20 border-amber-400/80 text-white shadow-xs ring-1 ring-amber-400/50'
+                    : 'bg-white/5 border-amber-200/10 text-[#E5D7C3] hover:bg-white/10 hover:border-amber-300/30'
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
-                  <Icon className={`w-5 h-5 ${isActive ? 'text-amber-300' : 'text-indigo-400'}`} />
+                  <Icon className={`w-5 h-5 ${isActive ? 'text-amber-300' : 'text-amber-400/70'}`} />
                   {isActive && (
-                    <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                    <span className="text-[10px] font-bold text-amber-300">يعمل</span>
                   )}
                 </div>
                 <div>
                   <div className="text-xs font-bold truncate">{opt.label}</div>
-                  <div className="text-[10px] text-indigo-300/70 truncate">{opt.desc}</div>
+                  <div className="text-[10px] text-[#B8A791] truncate">{opt.desc}</div>
                 </div>
               </button>
             );
@@ -132,17 +132,17 @@ export const AudioBedtimeSection: React.FC<AudioBedtimeSectionProps> = ({
       {/* Bedtime Stories Carousel / Cards */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="font-naskh-story text-lg font-bold text-indigo-100">
+          <h3 className="font-naskh-story text-lg font-bold text-[#FAF4EC]">
             قصص السكينة وما قبل النوم
           </h3>
-          <span className="text-xs text-indigo-300/70">
+          <span className="text-xs text-[#B8A791]">
             إيقاع هادئ يريح البال
           </span>
         </div>
 
         {bedtimeStories.length === 0 ? (
-          <div className="bg-white/5 border border-white/10 rounded-2xl p-6 text-center space-y-2">
-            <p className="text-xs text-indigo-200/80">
+          <div className="bg-white/5 border border-amber-200/10 rounded-2xl p-6 text-center space-y-2">
+            <p className="text-xs text-[#D6C7B2]">
               لم تُنشر قصص في تصنيف ما قبل النوم بعد. يمكنك نشر أول قصة مهدئة من استوديو المؤلّف.
             </p>
             <button
@@ -158,7 +158,7 @@ export const AudioBedtimeSection: React.FC<AudioBedtimeSectionProps> = ({
               <div
                 key={story.id}
                 onClick={() => onOpenStory(story)}
-                className="bg-white/5 border border-white/10 rounded-2xl p-4 hover:bg-white/10 hover:border-amber-400/50 transition-all cursor-pointer group flex flex-col justify-between space-y-3"
+                className="bg-white/5 border border-amber-200/10 rounded-2xl p-4 hover:bg-white/10 hover:border-amber-400/50 transition-all cursor-pointer group flex flex-col justify-between space-y-3"
               >
                 <div className="space-y-2">
                   <div className="text-[11px] text-amber-300 font-bold">
@@ -167,12 +167,12 @@ export const AudioBedtimeSection: React.FC<AudioBedtimeSectionProps> = ({
                   <h4 className="font-naskh-story text-base font-bold text-white group-hover:text-amber-200 transition-colors line-clamp-1">
                     {story.title}
                   </h4>
-                  <p className="text-xs text-indigo-200/80 line-clamp-2 leading-relaxed">
+                  <p className="text-xs text-[#D6C7B2] line-clamp-2 leading-relaxed">
                     {story.summary}
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs font-bold text-amber-300">
+                <div className="pt-2 border-t border-amber-200/10 flex items-center justify-between text-xs font-bold text-amber-300">
                   <span className="flex items-center gap-1.5">
                     <Headphones className="w-3.5 h-3.5" />
                     <span>{story.hasAudio ? 'استمع للتسجيل الصوتي' : 'قراءة القصة'}</span>
