@@ -97,10 +97,15 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
   const [duration, setDuration] = useState<number>(0);
   const [resolvedAudioSrc, setResolvedAudioSrc] = useState<string>(story.audioUrl || '');
   const [isCachedOffline, setIsCachedOffline] = useState<boolean>(false);
+  const [pageImageFailed, setPageImageFailed] = useState<boolean>(false);
 
   const isLastPage = currentPageIndex === totalPages;
   const currentPage: StoryPage | undefined = story.pages[currentPageIndex];
   const ageInfo = ARABIC_AGE_RANGES.find((a) => a.id === story.ageRange);
+
+  useEffect(() => {
+    setPageImageFailed(false);
+  }, [currentPageIndex, currentPage?.illustration]);
 
   // Persist reader settings
   useEffect(() => {
@@ -592,22 +597,27 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
         )}
 
         {/* Story Reading Canvas Area */}
-        <div className="flex-1 overflow-y-auto px-6 md:px-14 py-8 flex flex-col justify-center">
+        <div className="flex-1 overflow-y-auto px-5 md:px-14 py-6 md:py-8 flex flex-col">
           
           {!isLastPage && currentPage ? (
-            <div className="max-w-2xl mx-auto w-full space-y-6">
+            <div className="max-w-2xl mx-auto my-auto w-full space-y-6">
               
-              {/* Page illustration if provided */}
-              {currentPage.illustration && (
-                <div className="aspect-[16/9] rounded-2xl overflow-hidden shadow-sm border border-stone-200/50 dark:border-[#382D24]">
+              {/* Page illustration if provided (uncropped full view) */}
+              {currentPage.illustration && !pageImageFailed && (
+                <div
+                  className={`rounded-2xl overflow-hidden shadow-sm border p-2 flex items-center justify-center ${
+                    isNight
+                      ? 'bg-[#120E0C]/80 border-[#382D24]'
+                      : 'bg-white/60 border-stone-200/60'
+                  }`}
+                >
                   <img
+                    key={currentPage.illustration}
                     src={currentPage.illustration}
                     alt={`رسم توضيحي للصفحة ${currentPage.pageNumber}`}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.parentElement!.style.display = 'none';
-                    }}
+                    className="w-auto max-w-full max-h-[46vh] md:max-h-[52vh] h-auto object-contain rounded-xl"
+                    onError={() => setPageImageFailed(true)}
                   />
                 </div>
               )}
@@ -643,7 +653,7 @@ export const StoryReaderModal: React.FC<StoryReaderModalProps> = ({
             </div>
           ) : (
             /* Discussion Corner & The End */
-            <div className="max-w-2xl mx-auto w-full space-y-8 text-center py-4">
+            <div className="max-w-2xl mx-auto my-auto w-full space-y-8 text-center py-4">
               
               <div className="space-y-3">
                 <div
